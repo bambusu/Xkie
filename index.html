@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<title>Clicker Biscuit Avansat</title>
+<style>
+body {
+    margin:0;
+    height:100vh;
+    background-color:#0b0c10;
+    color:#66fcf1;
+    font-family:Arial, sans-serif;
+    overflow:hidden;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding-top:20px;
+}
+h1,h2{margin:5px;}
+button{
+    padding:10px 20px;
+    font-size:18px;
+    cursor:pointer;
+    background-color:#1f2833;
+    color:#66fcf1;
+    border:3px solid #45a29e;
+    border-radius:10px;
+    margin:5px;
+    transition:transform 0.1s;
+}
+button:active{transform:scale(1.1);}
+.biscuit{
+    width:60px;
+    height:60px;
+    border-radius:50%;
+    position:absolute;
+    cursor:pointer;
+    transition:transform 0.2s;
+}
+.biscuit.normal{background-color:#f7b733;}
+.biscuit.gold{background-color:gold;}
+.biscuit.rainbow{background: linear-gradient(45deg, red, yellow, white);}
+.floating{
+    position:absolute;
+    font-size:20px;
+    color:yellow;
+    animation:floatUp 1s ease-out forwards;
+}
+@keyframes floatUp{
+    0%{opacity:1; transform:translateY(0);}
+    100%{opacity:0; transform:translateY(-50px);}
+}
+#tips, #infoBtn, #previewBtn{
+    position:absolute;
+    top:10px;
+    padding:10px;
+    border-radius:10px;
+    background-color:#1f2833;
+    cursor:pointer;
+}
+#tips{right:10px;}
+#infoBtn{right:150px;}
+#previewBtn{left:10px;}
+#tipMenu,#infoMenu,#previewMenu{
+    display:none;
+    position:absolute;
+    top:50px; right:10px;
+    background-color:#0b0c10;
+    border:2px solid #45a29e;
+    padding:10px;
+    border-radius:10px;
+    color:#fff;
+    max-width:300px;
+}
+#previewMenu{right:auto; left:10px;}
+.tipItem{margin-bottom:10px;}
+.tipItem img{width:40px; height:40px; display:block;}
+.flashScreen{
+    position:absolute;
+    top:0; left:0;
+    width:100%; height:100%;
+    pointer-events:none;
+    z-index:1000;
+}
+.disco{
+    background: repeating-conic-gradient(red 0 20deg, yellow 0 40deg, white 0 60deg) 0/100% 100%;
+    animation: flashDisco 0.1s infinite;
+}
+@keyframes flashDisco{
+    0%{opacity:0.2;}
+    50%{opacity:0.8;}
+    100%{opacity:0.2;}
+}
+</style>
+</head>
+<body>
+<h1>Puncte: <span id="points">0</span></h1>
+<h2 id="upgradeMessage">Upgrade disponibile: <span id="availableUpgrades">0</span></h2>
+<button onclick="tryUpgrade()">Upgrade x1</button>
+
+<div id="infoBtn">INFO</div>
+<div id="infoMenu">
+    <h3>Info Joc</h3>
+    <ul>
+        <li><strong>Biscuit Normal:</strong> Galben, dă 1 punct.</li>
+        <li><strong>Biscuit Gold:</strong> Galben auriu, dă 5 puncte.</li>
+        <li><strong>Biscuit Rainbow:</strong> Apare la 15 secunde, declanșează HYPE + ecran roșu + muzică pentru 6 secunde.</li>
+        <li><strong>Combo:</strong> Apasă mai mulți biscuiți rapid și primești puncte bonus.</li>
+        <li><strong>Upgrade:</strong> Poți da upgrade automat pe baza punctelor acumulate, nu doar la multipli de 100.</li>
+        <li><strong>Floating Text:</strong> Arată puncte, combo și mesaje interactive.</li>
+    </ul>
+</div>
+
+<div id="tips">TIP-URI DE BISCUITI 🍪</div>
+<div id="tipMenu">
+    <div class="tipItem">
+        <strong>Biscuit Normal</strong>
+        <p>Biscuit galben normal</p>
+        <div style="width:40px;height:40px;background-color:#f7b733;border-radius:50%;"></div>
+    </div>
+    <div class="tipItem">
+        <strong>Biscuit Gold</strong>
+        <p>Biscuit galben care dă 5 puncte</p>
+        <div style="width:40px;height:40px;background-color:gold;border-radius:50%;"></div>
+    </div>
+    <div class="tipItem">
+        <strong>Biscuit Rainbow</strong>
+        <p>Biscuit special care declanșează HYPE!</p>
+        <div style="width:40px;height:40px;background:linear-gradient(45deg, red,yellow,white);border-radius:50%;"></div>
+    </div>
+</div>
+
+<div id="previewBtn">PREVIZUALIZARE</div>
+<div id="previewMenu">
+    <h3>Previzualizare</h3>
+    <p>Previzualizare combo biscuit Rainbow:</p>
+    <button onclick="previewRainbow()">PREVIZUALIZEAZA</button>
+    <p>Previzualizare Biscuit Normal:</p>
+    <button onclick="previewNormal()">PREVIZUALIZEAZA</button>
+</div>
+
+<audio id="eatSound" src="https://www.soundjay.com/button/sounds/button-16.mp3"></audio>
+<audio id="upgradeSound" src="https://www.soundjay.com/button/sounds/button-09.mp3"></audio>
+<audio id="bonusSound" src="https://www.soundjay.com/button/sounds/button-10.mp3"></audio>
+<audio id="hypeMusic" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"></audio>
+<audio id="tacoSound" src="https://www.soundjay.com/button/sounds/button-3.mp3"></audio>
+
+<script>
+let points=0;
+let multiplier=1;
+let upgradeCount=0;
+let combo=0;
+let comboTimer;
+
+const pointsEl=document.getElementById("points");
+const upgradeMessage=document.getElementById("availableUpgrades");
+const eatSound=document.getElementById("eatSound");
+const upgradeSound=document.getElementById("upgradeSound");
+const bonusSound=document.getElementById("bonusSound");
+const hypeMusic=document.getElementById("hypeMusic");
+const tacoSound=document.getElementById("tacoSound");
+
+function updateAvailableUpgrades(){
+    const available=Math.floor(points/100)-upgradeCount;
+    upgradeMessage.innerText=available>0?available:0;
+}
+
+function createBiscuit(type="normal"){
+    const b=document.createElement("div");
+    b.classList.add("biscuit",type);
+    document.body.appendChild(b);
+    b.style.left=Math.random()*(window.innerWidth-60)+"px";
+    b.style.top=(50+Math.random()*(window.innerHeight-100))+"px";
+
+    b.addEventListener("click",()=>{
+        let value=multiplier;
+        if(type==="gold") value=5;
+        points+=value;
+        combo++;
+        if(combo>1){
+            let comboBonus=Math.floor(combo/2);
+            points+=comboBonus;
+            showFloatingText("COMBO! +"+comboBonus,b.style.left,b.style.top);
+        }
+        pointsEl.innerText=points;
+        eatSound.play();
+        showFloatingText("COOKIE! +"+value,b.style.left,b.style.top);
+        b.remove();
+
+        clearTimeout(comboTimer);
+        comboTimer=setTimeout(()=>{ combo=0; },3000);
+
+        if(type==="rainbow") triggerFlash();
+
+        updateAvailableUpgrades();
+    });
+
+    setTimeout(()=>{
+        if(document.body.contains(b)){
+            b.remove();
+            points+=type==="gold"?5:1;
+            pointsEl.innerText=points;
+            bonusSound.play();
+            showFloatingText("+1 bonus",b.style.left,b.style.top);
+            updateAvailableUpgrades();
+        }
+    },5000);
+}
+
+setInterval(()=>{ createBiscuit("normal"); createBiscuit("gold"); },1000);
+setInterval(()=>{ createBiscuit("rainbow"); },15000);
+
+function tryUpgrade(){
+    const available=Math.floor(points/100)-upgradeCount;
+    if(available>0){
+        upgradeCount++;
+        multiplier++;
+        upgradeSound.play();
+        showFloatingText("Upgrade! x"+multiplier,window.innerWidth/2+"px","50px");
+        updateAvailableUpgrades();
+    } else {
+        alert("Nu ai upgrade disponibil acum!");
+    }
+}
+
+function showFloatingText(text,left,top){
+    const f=document.createElement("div");
+    f.classList.add("floating");
+    f.innerText=text;
+    document.body.appendChild(f);
+    f.style.left=left||Math.random()*window.innerWidth+"px";
+    f.style.top=top||window.innerHeight/2+"px";
+    setTimeout(()=>{ f.remove(); },1000);
+}
+
+// Menus
+document.getElementById("tips").addEventListener("click",()=>{ document.getElementById("tipMenu").style.display = document.getElementById("tipMenu").style.display==="none"?"block":"none"; });
+document.getElementById("infoBtn").addEventListener("click",()=>{ document.getElementById("infoMenu").style.display = document.getElementById("infoMenu").style.display==="none"?"block":"none"; });
+document.getElementById("previewBtn").addEventListener("click",()=>{ document.getElementById("previewMenu").style.display = document.getElementById("previewMenu").style.display==="none"?"block":"none"; });
+
+// Previzualizare
+function previewRainbow(){
+    const tempPoints=points;
+    createBiscuit("rainbow");
+    showFloatingText("PREVIZUALIZARE COMBO",window.innerWidth/2+"px","100px");
+    setTimeout(()=>{ points=tempPoints; pointsEl.innerText=points; updateAvailableUpgrades(); },6000);
+}
+function previewNormal(){
+    const tempPoints=points;
+    createBiscuit("normal");
+    showFloatingText("PREVIZUALIZARE NORMAL",window.innerWidth/2+"px","100px");
+    setTimeout(()=>{ points=tempPoints; pointsEl.innerText=points; updateAvailableUpgrades(); },2000);
+}
+
+// Rainbow Hype + FLASH + combo
+function triggerFlash(){
+    hypeMusic.currentTime=0;
+    hypeMusic.play();
+    tacoSound.play();
+    const flash=document.createElement("div");
+    flash.classList.add("flashScreen","disco");
+    document.body.appendChild(flash);
+    setTimeout(()=>{
+        flash.remove();
+        hypeMusic.pause();
+    },6000);
+}
+</script>
+</body>
+</html>
